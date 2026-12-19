@@ -11,9 +11,10 @@ PalBaker is an automated modding pipeline for Palworld. It is a monorepo consist
 
 ## Core Backend Conventions (Python CLI)
 1. **No Blind String Replacements**: When retargeting ASTs, replace full package paths (`/Game/Pal...`) BEFORE bare class names. Base game VFX/Audio must retain their original paths.
-2. **Tagged Serialization in UE 5.1**: Ensure `HasUnversionedProperties = False` on patched UAssetAPI ASTs to prevent `Array.cpp` buffer overflow crashes in Unreal Engine.
+2. **Tagged Serialization in UE 5.1**: Ensure `HasUnversionedProperties = False` on patched UAssetAPI ASTs to prevent `Array.cpp` buffer overflow crashes in Unreal Engine. Exception: montages and sequences, which stay in the game's untagged format.
 3. **Blender 5.x Slotted Actions**: Do not access `act.fcurves` directly. Use `is_action_empty(act)`. Only auto-push actions beginning with `AS_` into NLA tracks.
-4. **Stateless JSON Output**: The CLI must print standard logs to `stdout`, but output final results or streams as single-line JSON (`{"status": "success", ...}`).
+4. **Animation Events Never Get Lost**: Montages are cloned from the game and sequences get copies of the original event objects (`utils/anim_patcher/events.py`). Nothing is rebuilt from a list of known event types. `build_mod.py` compares everything with the originals and stops with `[PalBaker Event Guard]` if an event is missing. Read "Animation Events" in `palbaker-cli/CLAUDE.md` before changing anything about montages, sequences or notifies.
+5. **Stateless JSON Output**: The CLI must print standard logs to `stdout`, but output final results or streams as single-line JSON (`{"status": "success", ...}`).
 
 ## Repository Directory Index
 
@@ -35,12 +36,17 @@ PalBaker is an automated modding pipeline for Palworld. It is a monorepo consist
 - `palbaker_cli.py`: Unified CLI router.
 - `build_mod.py`: Headless pipeline worker (Blender FBX export -> UE Remote Import -> Micro-cooking -> UnrealPak).
 - `unreal_scripts/`: Python scripts injected over UDP into running Unreal Editor (`importer.py`, `materials.py`, `rigging.py`).
-- `utils/anim_patcher/`: UAssetAPI logic for cloning sequences, montages, and injecting anim notifies.
+- `utils/anim_patcher/`: Scrapes animations into the sidecar, bakes montages and sequences with all events of the originals (`events.py`), and checks them before packing.
 - `utils/blender_utils/`: Low-level Blender version-safe adapters.
 - `utils/blueprint_patcher/`: AST mutator for generating PalActor Blueprints, mounted weapons, funnels, and bosses.
 - `utils/dynamic_pals/`: Runtime variant swapping logic and Format V2 ModelJSON generation.
 - `utils/extractor/`: Uses `cue4parse.exe` to dump raw `.psk` models, datatables, and localization strings.
 - `utils/creator/`: Manages PalSchema exports, `.json` manifests, and dynamic dependency scraping.
+
+### 🔬 Looking into the game
+- `.claude/skills/palworld-assets/`: Finds, extracts and decompiles single vanilla assets.
+- `H:\SteamLibrary\steamapps\common\Palworld\Pal\Binaries\Win64\ue4ss\Mods\DynamicPals\blueprints_research\` (local only, not in any repo): every blueprint as readable pseudo-code, all data tables, the C++ functions of the exe, and research notes. Start with its `README.md`. `python pal.py mod <pak>` there lists what a baked pak lost compared to vanilla: events, loops, missing files.
+- DynamicPals, the mod that shows the skins in game, is in the folder above it. It also needs the events: it refuses to put a skin on the Hartalis raid boss if the raid's montages or their events are missing.
 
 ### 🏗️ Build System
 - `build-release.mjs`: Complete monorepo compiler. Compiles Python via PyInstaller, stages binaries into Tauri resources, runs `pnpm tauri build`, and auto-uploads to GitHub Releases.

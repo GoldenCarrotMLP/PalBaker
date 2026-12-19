@@ -21,6 +21,7 @@ Outputs go to `%TEMP%/claude/pal_assets/`.
 - **UAssetGUI JSON** (`uagui`/`tojson`): `Imports`/`Exports`/`NameMap`, plus `Data` arrays of typed properties with negative import indices. This is what `utils/uasset_helper.py` and `utils/blueprint_patcher` mutate, so check it before writing patch code.
 
 ## Gotchas
+- **Events of animations (notifies) come out wrong with a plain `tojson`.** UE4SS mappings describe enum fields of blueprints in a way UAssetAPI cannot read, so footsteps and other blueprint events show up as `RawExport`. A blueprint lying next to the asset makes it worse. Read animations with `AssetIO` from `palbaker-cli/utils/anim_patcher/events.py`, which handles both.
 - cue4parse patterns: an exact path needs an extension (`.uasset`). A path without an extension matches nothing. `raw` needs `.*` to get the `.uexp` too (the script handles this).
 - The FModel exports under `H:\SteamLibrary\steamapps\common\Palworld\Output\Exports` and `<fmodel_output>\Exports` can be **stale or from mod paks**. When it matters, re-extract vanilla data, or `tojson` the freshly cooked file.
 - Native class layouts (e.g. `UPalSkillModule_HorseTackle`, `EPalTackleState`) are in the UE4SS dump: `H:\SteamLibrary\steamapps\common\Palworld\Pal\Binaries\Win64\ue4ss\CXXHeaderDump\Pal.hpp`.
